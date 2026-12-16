@@ -18,7 +18,8 @@ y registro anónimo de la navegación.
    ```bash
    cp .env.example .env      # escribe un JWT_SECRET largo
    npm install
-   npm run db:init           # crea las tablas (conexión directa) y carga la carta, mesas y usuarios de El 10
+   npm run db:init           # crea las tablas y carga la carta, mesas y usuarios de El 10
+                             # (muestra la contraseña inicial si no defines CLAVE_INICIAL_PERSONAL)
    npm run dev               # http://localhost:4000/api/health
    ```
 3. Conecta el front:
@@ -57,6 +58,7 @@ y registro anónimo de la navegación.
 | POST | `/api/admin/mesas/:id/regenerar-qr` | Administrador | Nuevo token de QR |
 | GET, POST | `/api/admin/usuarios` | Administrador | Listar y crear usuarios del personal |
 | PUT | `/api/admin/usuarios/:id` | Administrador | Editar (la contraseña solo si se envía) |
+| GET | `/api/admin/auditoria` | Administrador | Registro de auditoría (últimas 200 acciones) |
 | GET | `/api/admin/dashboard?desde&hasta` | Administrador | Cuentas cerradas, pedidos, eventos y catálogo del rango |
 | GET | `/api/admin/dashboard/rango` | Administrador | Primera fecha con datos |
 
@@ -69,3 +71,13 @@ emite `pedidos:cambio` a la sala `personal` (cocina y garzones, conectados con s
 y a la sala de la mesa (el comensal, conectado con el token del QR). Cada pantalla
 vuelve a pedir sus datos a la API. Los cambios de la administración (carta, mesas,
 usuarios) avisan a todas las pantallas.
+
+## Seguridad
+
+- La API verifica el JWT y lee el rol del usuario desde la base de datos en cada solicitud.
+- Límites de tasa con respuesta 429: login, pedidos (por IP y por mesa) y eventos.
+- `POST /api/pedidos` acepta la cabecera `Idempotency-Key` (UUID) para no duplicar pedidos.
+- `npm run db:migrar` aplica los cambios de seguridad a una base existente sin borrar datos.
+- Prueba de ráfaga responsable: `node scripts/rafaga.js --url http://localhost:4000/api --mesa <token>`.
+
+Detalle y pruebas en [../docs/seguridad.md](../docs/seguridad.md).

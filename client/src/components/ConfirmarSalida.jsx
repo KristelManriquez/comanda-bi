@@ -24,10 +24,10 @@ export default function ConfirmarSalida({ usuario, onClose }) {
       onClose={onClose}
       pie={
         <>
-          <button type="button" className="btn-secondary" onClick={salir}>
+          <button type="button" className="btn-secondary" onClick={onClose} ref={quedarse}>
             Cancelar
           </button>
-          <button type="button" className="btn-primary" onClick={onClose} ref={quedarse}>
+          <button type="button" className="btn-primary" onClick={salir} >
             Sí, cerrar sesión
           </button>
         </>

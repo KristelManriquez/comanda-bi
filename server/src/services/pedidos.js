@@ -1,5 +1,6 @@
 import { query, transaccion } from '../db/pool.js';
 import { avisarCambioPedidos } from '../sockets/index.js';
+import { MAX_PENDIENTES_MESA, MAX_UNIDADES_PEDIDO } from '../config.js';
 
 /** Error con código HTTP, para que el manejador central responda con ese estado. */
 export function errorHttp(status, mensaje, campo) {
@@ -67,16 +68,72 @@ function opcionElegida(producto, opcion) {
   return elegida;
 }
 
+/** Pedido ya creado con esa clave de idempotencia (solo si es de la misma mesa). */
+async function pedidoPorClave(clave, tokenMesa) {
+  const { rows } = await query(
+    `SELECT p.id, m.token_qr FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id JOIN mesa m ON m.id = c.mesa_id
+     WHERE p.clave_idempotencia = $1`,
+    [clave]
+  );
+  if (!rows[0]) return null;
+  if (rows[0].token_qr !== tokenMesa) throw errorHttp(409, 'Esa clave de envío ya se usó');
+  return getPedido(rows[0].id);
+}
+
+// Quita caracteres de control (saltos de línea, tabulaciones, etc.) de los textos del comensal
+const textoLimpio = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+
 /**
- * Crea un pedido para la mesa del token. Los precios se leen de la base de datos:
- * nunca se confía en el precio que envía el navegador.
+ * Crea un pedido para la mesa del token (H-09 del informe de seguridad):
+ * - los precios y el total se calculan con la base de datos, nunca con lo que envía el navegador;
+ * - se validan los productos, las cantidades (1 a 50) y las unidades totales del pedido;
+ * - una mesa no puede tener más de MAX_PENDIENTES_MESA pedidos sin entregar (429);
+ * - con una clave de idempotencia, el mismo envío repetido no crea un segundo pedido.
+ * Devuelve { pedido, repetido }.
  */
-export async function crearPedido({ tokenMesa, items }) {
+export async function crearPedido({ tokenMesa, items, claveIdempotencia }) {
+  const clave = claveIdempotencia ? String(claveIdempotencia).toLowerCase() : null;
+  if (clave && !UUID.test(clave)) throw errorHttp(400, 'La cabecera Idempotency-Key debe ser un UUID');
+  if (clave) {
+    const previo = await pedidoPorClave(clave, tokenMesa);
+    if (previo) return { pedido: previo, repetido: true };
+  }
   if (!Array.isArray(items) || items.length === 0) throw errorHttp(400, 'El pedido está vacío');
   if (items.length > 40) throw errorHttp(400, 'El pedido tiene demasiados productos');
+  if (items.some((i) => !i || typeof i !== 'object' || !Number.isInteger(Number(i.producto_id)) || Number(i.producto_id) < 1)) {
+    throw errorHttp(400, 'Producto no válido');
+  }
+  const unidades = items.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
+  if (unidades > MAX_UNIDADES_PEDIDO) throw errorHttp(400, `Un pedido puede tener hasta ${MAX_UNIDADES_PEDIDO} unidades`);
 
-  const pedidoId = await transaccion(async (db) => {
+  let pedidoId;
+  try {
+    pedidoId = await crearEnTransaccion();
+  } catch (error) {
+    // Dos envíos simultáneos con la misma clave: el segundo devuelve el pedido del primero
+    if (error.code === '23505' && clave) {
+      const previo = await pedidoPorClave(clave, tokenMesa);
+      if (previo) return { pedido: previo, repetido: true };
+    }
+    throw error;
+  }
+  const pedido = await getPedido(pedidoId);
+  avisarCambioPedidos(pedido.mesa_id);
+  return { pedido, repetido: false };
+
+  async function crearEnTransaccion() {
+  return transaccion(async (db) => {
     const mesa = await mesaActivaPorToken(db, tokenMesa);
+    // Bloquea la mesa: los pedidos simultáneos de una misma mesa se procesan de a uno
+    await db.query('SELECT id FROM mesa WHERE id = $1 FOR UPDATE', [mesa.id]);
+    const { rows: pend } = await db.query(
+      `SELECT count(*)::int AS n FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id
+       WHERE c.mesa_id = $1 AND c.estado = 'abierta' AND p.estado = 'solicitado'`,
+      [mesa.id]
+    );
+    if (pend[0].n >= MAX_PENDIENTES_MESA) {
+      throw errorHttp(429, `Tu mesa ya tiene ${pend[0].n} pedidos en preparación. Espera a que te entreguen alguno antes de pedir más.`);
+    }
 
     const ids = items.map((i) => Number(i.producto_id));
     const { rows: productos } = await db.query(
@@ -90,7 +147,7 @@ export async function crearPedido({ tokenMesa, items }) {
         throw errorHttp(409, `${producto?.nombre ?? 'Un producto'} ya no está disponible`);
       }
       if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 50) throw errorHttp(400, 'Cantidad no válida');
-      return { producto, cantidad, opcion: opcionElegida(producto, item.opcion), nota: String(item.nota ?? '').trim().slice(0, 140) };
+      return { producto, cantidad, opcion: opcionElegida(producto, item.opcion), nota: textoLimpio(item.nota, 140) };
     });
     const total = lineas.reduce((s, l) => s + l.producto.precio * l.cantidad, 0);
 
@@ -104,7 +161,7 @@ export async function crearPedido({ tokenMesa, items }) {
     const cuentaId = cuentas[0].id;
     await db.query('UPDATE cuenta SET total = total + $1 WHERE id = $2', [total, cuentaId]);
 
-    const { rows } = await db.query('INSERT INTO pedido (cuenta_id) VALUES ($1) RETURNING id', [cuentaId]);
+    const { rows } = await db.query('INSERT INTO pedido (cuenta_id, clave_idempotencia) VALUES ($1, $2) RETURNING id', [cuentaId, clave]);
     const id = rows[0].id;
     for (const l of lineas) {
       await db.query(
@@ -115,10 +172,7 @@ export async function crearPedido({ tokenMesa, items }) {
     await db.query(`INSERT INTO historial_estado_pedido (pedido_id, estado) VALUES ($1, 'solicitado')`, [id]);
     return id;
   });
-
-  const pedido = await getPedido(pedidoId);
-  avisarCambioPedidos(pedido.mesa_id);
-  return pedido;
+  }
 }
 
 export async function getPedido(id) {
@@ -211,6 +265,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Evento anónimo de navegación (RF12). Los datos inválidos se ignoran sin error. */
 export async function registrarEvento({ sesionId, tipo, mesaId, productoId }) {
   if (!UUID.test(String(sesionId)) || !TIPOS_EVENTO.includes(tipo)) return;
+  const entero = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 2 ** 31 ? Number(v) : null);
+  mesaId = entero(mesaId);
+  productoId = entero(productoId);
   await query(
     `INSERT INTO evento_navegacion (sesion_id, mesa_id, producto_id, tipo)
      SELECT $1, (SELECT id FROM mesa WHERE id = $2), (SELECT id FROM producto WHERE id = $3), $4`,

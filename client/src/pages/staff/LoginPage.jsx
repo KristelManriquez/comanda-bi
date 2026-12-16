@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { login, INICIO_ROL, ROLES, NOMBRE_ROL } from '../../services/staffApi';
 import { usuariosConClave } from '../../services/catalogo';
+import { MODO_API } from '../../services/http';
 import { IconChart, IconChef, IconTray } from '../../components/Icons';
 import styles from './LoginPage.module.css';
 
@@ -98,27 +99,30 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className={styles.demo}>
-          <p className={styles.demoTitulo}>Acceso rápido para la demostración</p>
-          <ul>
-            {ACCESOS_DEMO.map(({ rol, icono: Icono, texto }) => (
-              <li key={rol}>
-                <button type="button" className={styles.rol} onClick={() => accesoRapido(rol)} disabled={enviando}>
-                  <span className={styles.rolIcono}>
-                    <Icono width={22} height={22} />
-                  </span>
-                  <span>
-                    <strong>{NOMBRE_ROL[rol]}</strong>
-                    <small>{texto}</small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Link to="/" className={styles.volver}>
-            Volver a las mesas de prueba
-          </Link>
-        </div>
+        {/* H-02: el acceso sin contraseña existe solo en la demo sin servidor */}
+        {!MODO_API && (
+          <div className={styles.demo}>
+            <p className={styles.demoTitulo}>Acceso rápido para la demostración</p>
+            <ul>
+              {ACCESOS_DEMO.map(({ rol, icono: Icono, texto }) => (
+                <li key={rol}>
+                  <button type="button" className={styles.rol} onClick={() => accesoRapido(rol)} disabled={enviando}>
+                    <span className={styles.rolIcono}>
+                      <Icono width={22} height={22} />
+                    </span>
+                    <span>
+                      <strong>{NOMBRE_ROL[rol]}</strong>
+                      <small>{texto}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <Link to="/" className={styles.volver}>
+              Volver a las mesas de prueba
+            </Link>
+          </div>
+        )}
       </section>
     </main>
   );

@@ -12,9 +12,10 @@ import { iniciarSockets } from '../src/sockets/index.js';
 import { pool, query } from '../src/db/pool.js';
 import { cargarDatosIniciales } from '../src/db/cargarDatos.js';
 
-const MESA_1 = 'm1-7f3a9c';
-const MESA_INACTIVA = 'm6-c2d8a1';
-const MESA_4 = 'm4-e05b62'; // pedidos que no deben alterar las cuentas de la mesa 1
+// Los tokens de los QR se generan al azar en cada carga: se leen de la base de pruebas
+let MESA_1;
+let MESA_INACTIVA; // mesa 6, desactivada
+let MESA_4; // pedidos que no deben alterar las cuentas de la mesa 1
 const SESION = '6f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
 
 let server;
@@ -30,6 +31,8 @@ async function login(correo) {
 
 beforeAll(async () => {
   await cargarDatosIniciales(pool);
+  const token = async (numero) => (await query('SELECT token_qr FROM mesa WHERE numero = $1', [numero])).rows[0].token_qr;
+  [MESA_1, MESA_4, MESA_INACTIVA] = [await token(1), await token(4), await token(6)];
   server = createServer(app);
   iniciarSockets(server, ORIGENES);
   await new Promise((r) => server.listen(0, r));
@@ -222,7 +225,7 @@ describe('Administración (RF09 y RF10)', () => {
   it('RF10: crea una mesa con un QR aleatorio y no desactiva mesas con cuenta abierta', async () => {
     const mesa = (await api().post('/api/admin/mesas').set(conToken('admin'))).body;
     expect(mesa.numero).toBe(7);
-    expect(mesa.token_qr).toMatch(/^m7-[0-9a-f]{6}$/);
+    expect(mesa.token_qr).toMatch(/^[A-Za-z0-9_-]{22}$/);
     await api().post('/api/pedidos').send({ token_mesa: mesa.token_qr, items: [{ producto_id: 501, cantidad: 1, opcion: 'Sprite' }] }).expect(201);
     expect((await api().patch(`/api/admin/mesas/${mesa.id}`).set(conToken('admin')).send({ activa: false })).status).toBe(409);
   });

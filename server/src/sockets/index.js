@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { query } from '../db/pool.js';
-import { verificarToken } from '../services/auth.js';
+import { usuarioDeToken } from '../services/auth.js';
+import { FORMATO_TOKEN_MESA } from '../routes/validacion.js';
 
 /**
  * Tiempo real con Socket.IO.
@@ -12,17 +13,26 @@ import { verificarToken } from '../services/auth.js';
 let io = null;
 
 export function iniciarSockets(httpServer, origenes) {
-  io = new Server(httpServer, { cors: { origin: origenes } });
+  io = new Server(httpServer, { cors: { origin: origenes }, maxHttpBufferSize: 10_000 });
 
   io.on('connection', async (socket) => {
-    const { jwt, mesa } = socket.handshake.auth ?? {};
-    if (jwt && verificarToken(jwt)) {
-      socket.join('personal');
-    } else if (mesa) {
-      const { rows } = await query('SELECT id FROM mesa WHERE token_qr = $1 AND activa', [String(mesa)]);
-      if (rows[0]) socket.join(`mesa:${rows[0].id}`);
-      else socket.disconnect(true);
-    } else {
+    try {
+      const { jwt, mesa } = socket.handshake.auth ?? {};
+      // El personal entra solo con un JWT válido de un usuario activo (verificado en la BD)
+      if (jwt && (await usuarioDeToken(jwt))) {
+        socket.join('personal');
+        return;
+      }
+      // El comensal entra solo a la sala de su mesa, con un token de QR válido
+      if (mesa && FORMATO_TOKEN_MESA.test(String(mesa))) {
+        const { rows } = await query('SELECT id FROM mesa WHERE token_qr = $1 AND activa', [String(mesa)]);
+        if (rows[0]) {
+          socket.join(`mesa:${rows[0].id}`);
+          return;
+        }
+      }
+      socket.disconnect(true);
+    } catch {
       socket.disconnect(true);
     }
   });

@@ -72,7 +72,7 @@ Sin `VITE_API_URL`, el frontend funciona como demo en el navegador (`localStorag
 | Cocina | `/cocina` | Pantalla de solo lectura, compartida por las dos personas de la cocina del carro, con los pedidos solicitados y su tiempo de espera. |
 | Administración | `/admin` | Dashboard BI; carta (crear, editar, retirar productos y categorías, con precio, costo y disponibilidad); mesas (crear, activar o desactivar, regenerar y descargar el QR); usuarios (crear y editar con su rol). |
 
-Cuentas iniciales (contraseña `el10-2026`, se puede cambiar en Administración › Usuarios): `admin@el10.cl` (Diego, administrador y garzón) y `cocina@el10.cl` (cocina). El acceso rápido «Garzón» entra con el administrador a la vista del garzón. Con el servidor, la página de inicio muestra los enlaces de las mesas solo si hay una sesión de administrador en esa pestaña; también están en Administración › Mesas y QR («Abrir carta de la mesa»).
+Cuentas iniciales: `admin@el10.cl` (Diego, administrador y garzón) y `cocina@el10.cl` (cocina). Su contraseña se define al crear la base de datos con `CLAVE_INICIAL_PERSONAL` (o `npm run db:init` genera una al azar y la muestra una sola vez) y debe cambiarse en Administración › Usuarios. Con el servidor, los enlaces de las mesas están en Administración › Mesas y QR («Abrir carta de la mesa»); la página de inicio los muestra solo si hay una sesión de administrador en esa pestaña. El acceso rápido sin contraseña existe solo en la demo sin servidor.
 
 **Dashboard de inteligencia de negocio** (`/admin`)
 
@@ -98,11 +98,8 @@ Cuentas iniciales (contraseña `el10-2026`, se puede cambiar en Administración 
 
 ## Mesas de prueba
 
-| Mesa | Token QR | URL |
-|---|---|---|
-| 1 | m1-7f3a9c | /mesa/m1-7f3a9c |
-| 2 | m2-b81e40 | /mesa/m2-b81e40 |
-| 3 | m3-c29d17 | /mesa/m3-c29d17 |
-| 4 | m4-e05b62 | /mesa/m4-e05b62 |
-| 5 | m5-a4f8d3 | /mesa/m5-a4f8d3 |
-| 6 | m6-91c7aa | inactiva (para probar el error) |
+Con el servidor, cada mesa tiene un token aleatorio de 128 bits (22 caracteres) que se genera al crear la base de datos; los QR y sus enlaces se obtienen en Administración › Mesas y QR. Los tokens cortos (`m1-7f3a9c`, …) existen solo en la demo sin servidor.
+
+## Seguridad
+
+La API aplica las medidas del informe de evaluación de seguridad del 15 de diciembre de 2026: autenticación y roles verificados en el servidor, límites de tasa, idempotencia de pedidos, tokens de mesa de 128 bits, cabeceras de seguridad y registro de auditoría. El detalle, con la prueba que verifica cada hallazgo, está en [docs/seguridad.md](docs/seguridad.md).

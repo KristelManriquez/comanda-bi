@@ -2,7 +2,7 @@
 -- Corresponde al modelo de datos del informe (9 entidades).
 -- Se puede ejecutar varias veces: borra y vuelve a crear todo.
 
-DROP TABLE IF EXISTS evento_navegacion, historial_estado_pedido, detalle_pedido,
+DROP TABLE IF EXISTS auditoria, evento_navegacion, historial_estado_pedido, detalle_pedido,
   pedido, cuenta, mesa, producto, categoria, usuario CASCADE;
 
 CREATE TABLE usuario (
@@ -11,7 +11,9 @@ CREATE TABLE usuario (
   correo          VARCHAR(120) NOT NULL UNIQUE,
   contrasena_hash VARCHAR(100) NOT NULL,
   rol             VARCHAR(20)  NOT NULL CHECK (rol IN ('administrador', 'garzon', 'cocina')),
-  activo          BOOLEAN      NOT NULL DEFAULT TRUE
+  activo          BOOLEAN      NOT NULL DEFAULT TRUE,
+  -- Sube al cambiar la contraseña, el rol o al desactivar la cuenta: invalida los JWT anteriores
+  version_sesion  INT          NOT NULL DEFAULT 0
 );
 
 CREATE TABLE categoria (
@@ -62,7 +64,9 @@ CREATE TABLE pedido (
   id        SERIAL PRIMARY KEY,
   cuenta_id INT         NOT NULL REFERENCES cuenta(id),
   estado    VARCHAR(12) NOT NULL DEFAULT 'solicitado' CHECK (estado IN ('solicitado', 'recibido')),
-  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Clave que envía el navegador con cada pedido: el mismo envío repetido no crea otro pedido
+  clave_idempotencia UUID UNIQUE
 );
 CREATE INDEX pedido_estado ON pedido (estado);
 
@@ -94,3 +98,16 @@ CREATE TABLE evento_navegacion (
   tipo        VARCHAR(20) NOT NULL CHECK (tipo IN ('ver_carta', 'ver_detalle', 'agregar', 'enviar')),
   fecha       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Registro de auditoría de las acciones del personal (sin contraseñas)
+CREATE TABLE auditoria (
+  id         BIGSERIAL PRIMARY KEY,
+  fecha      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  usuario_id INT         REFERENCES usuario(id),
+  accion     VARCHAR(80) NOT NULL,
+  entidad    VARCHAR(40),
+  entidad_id INT,
+  detalle    JSONB,
+  ip         VARCHAR(64)
+);
+CREATE INDEX auditoria_fecha ON auditoria (fecha DESC);

@@ -23,8 +23,8 @@ export function tokenPersonal() {
  * fetch a la API con JSON. Lanza un Error con el mensaje del servidor
  * y su código HTTP en error.status.
  */
-export async function http(ruta, { method = 'GET', body, personal = false } = {}) {
-  const headers = {};
+export async function http(ruta, { method = 'GET', body, personal = false, headers: extra } = {}) {
+  const headers = { ...extra };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (personal) {
     const token = tokenPersonal();

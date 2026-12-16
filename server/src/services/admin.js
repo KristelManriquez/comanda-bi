@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { COSTO_BCRYPT } from './auth.js';
 import bcrypt from 'bcryptjs';
 import { query, transaccion } from '../db/pool.js';
 import { avisarCambioGeneral } from '../sockets/index.js';
@@ -181,7 +182,11 @@ export async function cambiarEstadoProducto(id, { disponible, activo } = {}) {
 /* ---------------- Mesas ---------------- */
 
 /** Token aleatorio para el QR: no se puede adivinar la dirección de otra mesa. */
-const tokenQr = (numero) => `m${numero}-${randomBytes(3).toString('hex')}`;
+/**
+ * Token del código QR (H-06): 128 bits aleatorios en base64url (22 caracteres),
+ * sin relación con el número de la mesa, para que no se pueda adivinar ni enumerar.
+ */
+export const tokenQr = () => randomBytes(16).toString('base64url');
 
 /** Mesas con la indicación de si tienen una cuenta abierta (no se pueden desactivar). */
 export async function getMesas() {
@@ -198,7 +203,7 @@ export async function crearMesa() {
     await db.query('LOCK TABLE mesa IN EXCLUSIVE MODE');
     const { rows: max } = await db.query('SELECT COALESCE(MAX(numero), 0) + 1 AS numero FROM mesa');
     const numero = max[0].numero;
-    const { rows } = await db.query('INSERT INTO mesa (numero, token_qr) VALUES ($1, $2) RETURNING *', [numero, tokenQr(numero)]);
+    const { rows } = await db.query('INSERT INTO mesa (numero, token_qr) VALUES ($1, $2) RETURNING *', [numero, tokenQr()]);
     return rows[0];
   });
   avisarCambioGeneral();
@@ -221,7 +226,7 @@ export async function setActivaMesa(id, activa) {
 export async function regenerarQr(id) {
   const { rows: actual } = await query('SELECT numero FROM mesa WHERE id = $1', [id]);
   if (!actual[0]) throw errorHttp(404, 'La mesa no existe');
-  const { rows } = await query('UPDATE mesa SET token_qr = $1 WHERE id = $2 RETURNING *', [tokenQr(actual[0].numero), id]);
+  const { rows } = await query('UPDATE mesa SET token_qr = $1 WHERE id = $2 RETURNING *', [tokenQr(), id]);
   avisarCambioGeneral();
   return rows[0];
 }
@@ -251,12 +256,15 @@ export async function guardarUsuario(id, datos, actual) {
   const { rows: repetido } = await query('SELECT 1 FROM usuario WHERE correo = $1 AND id IS DISTINCT FROM $2', [correo, id ?? null]);
   if (repetido[0]) throw errorHttp(409, 'Ese correo ya está registrado', 'correo');
 
-  const hash = clave ? await bcrypt.hash(clave, 10) : null;
+  if (clave.length > 200) throw errorHttp(400, 'La contraseña es demasiado larga', 'clave');
+  const hash = clave ? await bcrypt.hash(clave, COSTO_BCRYPT) : null;
   let usuario;
   if (id) {
     const { rows } = await query(
-      `UPDATE usuario SET nombre = $1, correo = $2, rol = $3, activo = $4,
-         contrasena_hash = COALESCE($5, contrasena_hash)
+      // Si cambia la contraseña, el rol o se desactiva la cuenta, sus sesiones abiertas dejan de valer
+      `UPDATE usuario SET nombre = $1, correo = $2, rol = $3::varchar, activo = $4::boolean,
+         contrasena_hash = COALESCE($5::varchar, contrasena_hash),
+         version_sesion = version_sesion + CASE WHEN $5::varchar IS NOT NULL OR rol <> $3::varchar OR activo <> $4::boolean THEN 1 ELSE 0 END
        WHERE id = $6 RETURNING id, nombre, correo, rol, activo`,
       [nombre, correo, rol, activo, hash, id]
     );
