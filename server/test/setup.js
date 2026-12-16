@@ -23,3 +23,10 @@ if (produccion.includes(test)) {
 process.env.DATABASE_URL = test;
 process.env.DATABASE_URL_UNPOOLED = test;
 process.env.JWT_SECRET ||= archivo.JWT_SECRET || 'secreto-solo-para-pruebas';
+
+// Contraseña inicial conocida y límites holgados para las pruebas funcionales;
+// las pruebas de seguridad (seguridad.test.js) fijan límites bajos antes de cargar la API.
+process.env.CLAVE_INICIAL_PERSONAL ||= 'el10-2026';
+for (const v of ['LIMITE_GENERAL', 'LIMITE_LOGIN', 'LIMITE_PEDIDOS_IP', 'LIMITE_PEDIDOS_MESA', 'LIMITE_EVENTOS', 'LIMITE_PENDIENTES_MESA']) {
+  process.env[v] ||= '10000';
+}

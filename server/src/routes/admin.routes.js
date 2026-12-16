@@ -1,10 +1,15 @@
 import { Router } from 'express';
 import * as admin from '../services/admin.js';
 import { requiereRol } from '../middlewares/auth.js';
+import { auditarCambios, getAuditoria } from '../services/auditoria.js';
+import { validarId } from './validacion.js';
 
-/** Rutas de administración: solo para el rol administrador (JWT). */
+/** Rutas de administración: solo para el rol administrador (JWT, rol leído de la BD). */
 const router = Router();
 router.use(requiereRol());
+// Cada cambio exitoso queda en el registro de auditoría
+router.use(auditarCambios());
+router.param('id', validarId);
 
 const id = (req) => Number(req.params.id);
 
@@ -38,6 +43,9 @@ router.post('/mesas/:id/regenerar-qr', async (req, res) => res.json(await admin.
 router.get('/usuarios', async (req, res) => res.json(await admin.getUsuarios()));
 router.post('/usuarios', async (req, res) => res.status(201).json(await admin.guardarUsuario(null, req.body, req.usuario)));
 router.put('/usuarios/:id', async (req, res) => res.json(await admin.guardarUsuario(id(req), req.body, req.usuario)));
+
+// Registro de auditoría: GET /api/admin/auditoria?limite=200
+router.get('/auditoria', async (req, res) => res.json(await getAuditoria({ limite: req.query.limite })));
 
 // Dashboard: GET /api/admin/dashboard?desde=ISO&hasta=ISO
 router.get('/dashboard', async (req, res) => res.json(await admin.getDatosDashboard(req.query.desde, req.query.hasta)));

@@ -156,10 +156,11 @@ function cuentaAbiertaDe(mesa, cuentas) {
  * El backend real calcula los precios desde la BD (nunca confía
  * en el precio que envía el cliente) y los copia a detalle_pedido.
  */
-export async function crearPedido({ tokenMesa, items }) {
+export async function crearPedido({ tokenMesa, items, claveIdempotencia }) {
   if (MODO_API) {
     const pedido = await http('/pedidos', {
       method: 'POST',
+      headers: claveIdempotencia ? { 'Idempotency-Key': claveIdempotencia } : undefined,
       body: {
         token_mesa: tokenMesa,
         items: items.map(({ producto_id, cantidad, opcion, nota }) => ({ producto_id, cantidad, opcion, nota })),

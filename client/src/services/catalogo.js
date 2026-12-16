@@ -13,6 +13,7 @@
  */
 
 import * as inicial from '../data/datosIniciales';
+import { usuarios as usuariosDemo, PASSWORD_DEMO } from '../data/demoPersonal';
 import { COLECCIONES, leer, escribir, siguienteId } from './store';
 import { http, MODO_API } from './http';
 import { normalizarOpciones } from '../utils/opciones';
@@ -56,7 +57,7 @@ export function mesasActuales() {
 
 /** Usuarios con su clave de demostración (en la BD real solo existe el hash bcrypt). */
 export function usuariosConClave() {
-  return coleccion(COLECCIONES.USUARIOS, inicial.usuarios.map((u) => ({ ...u, clave: inicial.PASSWORD_DEMO })));
+  return coleccion(COLECCIONES.USUARIOS, usuariosDemo.map((u) => ({ ...u, clave: PASSWORD_DEMO })));
 }
 
 export function usuariosActuales() {

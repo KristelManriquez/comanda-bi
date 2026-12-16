@@ -247,16 +247,8 @@ const COSTOS = {
 
 export const productos = productosBase.map((p) => ({ ...p, costo: COSTOS[p.id] }));
 
-/**
- * Usuarios del personal (en la BD real la contraseña se guarda con bcrypt).
- * El equipo de El 10 es de tres personas: dos en la cocina del carro, que
- * comparten la pantalla de cocina, y el administrador, que además atiende
- * las mesas como garzón (el rol de administrador accede a la vista del garzón).
+/*
+ * Las cuentas del personal NO están en este archivo (H-03 del informe de seguridad):
+ * - en el servidor, en server/src/db/personalInicial.js (la contraseña se define al instalar);
+ * - en la demo del navegador, en ./demoPersonal.js, que no se incluye en el build con API.
  */
-export const usuarios = [
-  { id: 1, nombre: 'Diego', correo: 'admin@el10.cl', rol: 'administrador', activo: true },
-  { id: 2, nombre: 'Cocina El 10', correo: 'cocina@el10.cl', rol: 'cocina', activo: true },
-];
-
-/** Contraseña inicial de las cuentas del personal (se puede cambiar en Administración › Usuarios). */
-export const PASSWORD_DEMO = 'el10-2026';

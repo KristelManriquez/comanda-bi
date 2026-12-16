@@ -15,11 +15,13 @@ Desde un computador con el repositorio, con las variables de producción en `ser
 ```bash
 cd server
 npm ci
-npm run db:init
+CLAVE_INICIAL_PERSONAL='una-clave-larga-y-privada' npm run db:init
 ```
 > `db:init` **borra y vuelve a crear** todas las tablas. En producción se ejecuta solo en la primera instalación.
 
-Luego, cambiar la contraseña inicial de las cuentas del personal en Administración › Usuarios.
+Si no se define `CLAVE_INICIAL_PERSONAL`, el comando genera una contraseña al azar y la muestra una sola vez. Luego, cambiar la contraseña inicial de las cuentas del personal en Administración › Usuarios.
+
+En una base que ya está en uso, `npm run db:migrar` agrega los cambios sin borrar datos; si rota códigos QR del formato antiguo, hay que volver a imprimirlos.
 
 ## 3. API (servidor de aplicación)
 Crear un servicio web desde el repositorio:
@@ -29,7 +31,7 @@ Crear un servicio web desde el repositorio:
 | Carpeta raíz | `server` |
 | Build | `npm ci` |
 | Inicio | `npm start` |
-| Variables | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `JWT_SECRET` (frase larga y aleatoria), `CLIENT_URL=https://comanda-bi.vercel.app` |
+| Variables | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `JWT_SECRET` (32 caracteres o más, aleatorio), `CLIENT_URL=https://comanda-bi.vercel.app`, `NODE_ENV=production`, `TRUST_PROXY=1` |
 
 El servidor toma el puerto de la variable `PORT` que entrega la plataforma.
 
@@ -38,7 +40,7 @@ El servidor toma el puerto de la variable `PORT` que entrega la plataforma.
 |---|---|
 | Carpeta raíz | `client` |
 | Framework | Vite (`npm run build`, salida `dist`) |
-| Variable | `VITE_API_URL=https://<dirección-de-la-api>/api` |
+| Variable | `VITE_API_URL=https://<dirección-de-la-api>/api` (obligatoria: el build falla sin ella, salvo que se publique solo la demo con `VITE_MODO_DEMO=true`) |
 
 `client/vercel.json` redirige todas las rutas a `index.html`. Vercel publica automáticamente cada merge a `main`.
 
@@ -47,3 +49,5 @@ El servidor toma el puerto de la variable `PORT` que entrega la plataforma.
 2. Iniciar sesión como administrador y revisar la carta, las mesas y los usuarios.
 3. Descargar el QR de una mesa, escanearlo con un teléfono y enviar un pedido.
 4. Comprobar que llega a la cocina, entregarlo como garzón, cerrar la cuenta y ver la venta en el dashboard.
+
+Las medidas de seguridad y su verificación se describen en [seguridad.md](seguridad.md).

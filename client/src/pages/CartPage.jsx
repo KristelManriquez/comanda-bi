@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { crearPedido } from '../services/api';
+import { nuevoUuid } from '../utils/uuid';
 import { formatCLP } from '../utils/format';
 import PageHeader from '../components/PageHeader';
 import QuantityStepper from '../components/QuantityStepper';
@@ -17,11 +18,17 @@ export default function CartPage() {
 
   const cartaUrl = `/mesa/${token}`;
 
+  // Clave de envío: si se pierde la señal y el comensal vuelve a tocar «Solicitar»,
+  // el servidor reconoce el mismo pedido y no lo duplica. Cambia si cambia el carrito.
+  const firma = JSON.stringify(lineas.map((l) => [l.producto_id, l.cantidad, l.opcion, l.nota]));
+  const claveEnvio = useMemo(() => nuevoUuid(), [firma]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const enviar = async () => {
     setEnviando(true);
     setError(null);
     try {
       const pedido = await crearPedido({
+        claveIdempotencia: claveEnvio,
         tokenMesa: token,
         items: lineas.map((l) => ({ producto_id: l.producto_id, cantidad: l.cantidad, opcion: l.opcion ?? '', nota: l.nota })),
       });

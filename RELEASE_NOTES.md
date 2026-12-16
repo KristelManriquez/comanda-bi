@@ -1,5 +1,18 @@
 # Notas de versión · Comanda BI
 
+## v0.7.0 · Seguridad (16 de diciembre de 2026)
+
+Remediación del informe de evaluación de seguridad del 15 de diciembre de 2026. Detalle y pruebas en [docs/seguridad.md](docs/seguridad.md).
+
+- Autenticación y autorización en el servidor: JWT HS256 de 8 horas, rol y estado leídos de la base de datos en cada solicitud, sesiones invalidadas al cambiar contraseña o rol, o al desactivar una cuenta.
+- Login con respuesta genérica, comparación de tiempo constante y bloqueo tras 5 intentos fallidos (429).
+- Pedidos: límites de tasa por IP y por mesa (429), máximo de pedidos sin entregar por mesa, máximo de unidades, idempotencia con `Idempotency-Key`.
+- Tokens de mesa de 128 bits generados en cada instalación; `npm run db:migrar` rota los del formato antiguo.
+- Cabeceras de seguridad en la API (helmet) y en el front (`vercel.json`), CORS restringido.
+- Registro de auditoría de inicios de sesión y acciones del personal (`GET /api/admin/auditoria`).
+- Sin cuentas ni contraseñas en el bundle publicado; el acceso rápido sin contraseña existe solo en la demo sin servidor; el build de producción exige `VITE_API_URL`.
+- 21 pruebas de seguridad nuevas (`server/test/seguridad.test.js`) y script de ráfaga responsable (`server/scripts/rafaga.js`).
+
 ## v0.6.0 · Línea base del MPV (26 de noviembre de 2026)
 
 Primera línea base del producto mínimo viable para **El 10, El carro futbolero**. Cubre el flujo completo de una mesa, desde que el comensal escanea el QR hasta que la venta aparece en el dashboard, con datos reales en PostgreSQL (Neon).
@@ -38,7 +51,7 @@ Primera línea base del producto mínimo viable para **El 10, El carro futbolero
 
 ### Pendiente para v1.0.0 (Hito 3)
 - Publicar la API y Socket.IO y conectar el sitio de Vercel a ella.
-- Prueba de usabilidad (SUS) con El 10 y medición del OE4 en un evento real.
+- Reunión de validación con El 10: demostración guiada del flujo completo y cuestionario de usabilidad (SUS).
 - Manual de usuario.
 
 ### Instalación

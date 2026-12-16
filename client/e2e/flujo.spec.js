@@ -2,9 +2,21 @@
  * Pruebas de sistema (extremo a extremo): recorren la aplicación en el navegador
  * como lo harían el comensal, la cocina y Diego (administrador y garzón).
  */
-import { expect, test } from '@playwright/test';
+import { expect, request, test } from '@playwright/test';
 
-const MESA_1 = 'm1-7f3a9c';
+// Los tokens de los QR son aleatorios (128 bits): se leen de la API de administración
+const API = 'http://localhost:4100/api';
+let MESA_1;
+let MESA_2;
+
+test.beforeAll(async () => {
+  const api = await request.newContext();
+  const { token } = await (await api.post(`${API}/auth/login`, { data: { correo: 'admin@el10.cl', password: 'el10-2026' } })).json();
+  const mesas = await (await api.get(`${API}/admin/mesas`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  MESA_1 = mesas.find((m) => m.numero === 1).token_qr;
+  MESA_2 = mesas.find((m) => m.numero === 2).token_qr;
+  await api.dispose();
+});
 
 async function entrar(page, correo) {
   await page.goto('/personal');
@@ -83,11 +95,11 @@ test('RNF01: la carta se usa en un teléfono de 360 px sin desplazamiento horizo
   expect(desborde).toBeLessThanOrEqual(0);
 });
 
-test('Sesión: cerrar sesión pide confirmación y "Seguir conectado" mantiene la sesión', async ({ page }) => {
+test('Sesión: cerrar sesión pide confirmación y "Cancelar" mantiene la sesión', async ({ page }) => {
   await entrar(page, 'admin@el10.cl');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Seguir conectado' }).click();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page).toHaveURL(/\/admin/);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await page.getByRole('button', { name: 'Sí, cerrar sesión' }).click();
@@ -96,7 +108,7 @@ test('Sesión: cerrar sesión pide confirmación y "Seguir conectado" mantiene l
 
 test('RF03: una bebida en lata o un jugo no se agregan sin elegir la marca o el sabor', async ({ browser }) => {
   const comensal = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
-  await comensal.goto('/mesa/m2-b81e40');
+  await comensal.goto(`/mesa/${MESA_2}`);
 
   // El "+" rápido del jugo abre la ficha para elegir el sabor, en vez de agregarlo
   await comensal.getByRole('button', { name: /Elegir el sabor y agregar Jugo natural/ }).click();
@@ -113,7 +125,7 @@ test('RF03: una bebida en lata o un jugo no se agregan sin elegir la marca o el 
   await comensal.getByRole('radio', { name: 'Sprite' }).check();
   await comensal.getByRole('button', { name: /Agregar/ }).last().click();
   await expect(comensal.getByText('Bebida en lata (Sprite) agregado')).toBeVisible();
-  await comensal.goto('/mesa/m2-b81e40/carrito');
+  await comensal.goto(`/mesa/${MESA_2}/carrito`);
   await expect(comensal.getByText('Sprite')).toBeVisible();
   await comensal.getByRole('button', { name: /Solicitar pedido/ }).click();
 

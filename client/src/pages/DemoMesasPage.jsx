@@ -53,7 +53,6 @@ export default function DemoMesasPage() {
       {MODO_API ? (
         <div className={styles.herramientas}>
           <p>Conectado a la base de datos</p>
-          <small>Los pedidos se guardan en el servidor y llegan en tiempo real a cualquier dispositivo.</small>
         </div>
       ) : (
         <div className={styles.herramientas}>
