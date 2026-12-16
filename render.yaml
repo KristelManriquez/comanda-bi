@@ -1,0 +1,24 @@
+# Blueprint de Render para la API de Comanda BI (Express + Socket.IO).
+# Los secretos no van en este archivo: Render los pide al crear el servicio (sync: false)
+# o los genera solo (generateValue).
+services:
+  - type: web
+    name: comanda-bi-api
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CLIENT_URL
+        value: https://comanda-bi.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
