@@ -9,6 +9,7 @@ import {
   setDisponibleProducto,
 } from '../../services/catalogo';
 import { useEnVivo } from '../../hooks/useEnVivo';
+import Cargando, { Spinner } from '../../components/Spinner';
 import { formatCLP, formatPct } from '../../utils/format';
 import Dialogo, { Campo, Casilla } from './ui/Dialogo';
 import Aviso from './ui/Aviso';
@@ -43,6 +44,7 @@ function ProductoForm({ inicial, categorias, onClose, onGuardado }) {
     opciones: Array.isArray(inicial.opciones) ? inicial.opciones.join(', ') : (inicial.opciones ?? ''),
   }));
   const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
   const set = (campo) => (e) => {
     setDatos((d) => ({ ...d, [campo]: e?.target ? e.target.value : e }));
     // El mensaje de error desaparece apenas se corrige el campo
@@ -54,11 +56,13 @@ function ProductoForm({ inicial, categorias, onClose, onGuardado }) {
 
   const guardar = async (e) => {
     e.preventDefault();
+    setGuardando(true);
     try {
       await guardarProducto(datos);
       onGuardado(datos.id ? `«${datos.nombre.trim()}» actualizado` : `«${datos.nombre.trim()}» agregado a la carta`);
     } catch (err) {
       setError(err);
+      setGuardando(false);
     }
   };
   const err = (campo) => (error?.campo === campo ? error.message : null);
@@ -73,8 +77,15 @@ function ProductoForm({ inicial, categorias, onClose, onGuardado }) {
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="form-producto" className="btn-primary">
-            Guardar producto
+          <button type="submit" form="form-producto" className="btn-primary" disabled={guardando}>
+            {guardando ? (
+              <>
+                <Spinner chico />
+                Guardando…
+              </>
+            ) : (
+              'Guardar producto'
+            )}
           </button>
         </>
       }
@@ -147,13 +158,16 @@ function ProductoForm({ inicial, categorias, onClose, onGuardado }) {
 function CategoriaForm({ inicial, onClose, onGuardado }) {
   const [nombre, setNombre] = useState(inicial?.nombre ?? '');
   const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
   const guardar = async (e) => {
     e.preventDefault();
+    setGuardando(true);
     try {
       await guardarCategoria({ id: inicial?.id, nombre });
       onGuardado(inicial ? 'Categoría actualizada' : `Categoría «${nombre.trim()}» creada`);
     } catch (err) {
       setError(err.message);
+      setGuardando(false);
     }
   };
   return (
@@ -165,8 +179,15 @@ function CategoriaForm({ inicial, onClose, onGuardado }) {
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="form-categoria" className="btn-primary">
-            Guardar
+          <button type="submit" form="form-categoria" className="btn-primary" disabled={guardando}>
+            {guardando ? (
+              <>
+                <Spinner chico />
+                Guardando…
+              </>
+            ) : (
+              'Guardar'
+            )}
           </button>
         </>
       }
@@ -182,11 +203,22 @@ function CategoriaForm({ inicial, onClose, onGuardado }) {
 
 /** Gestión de la carta (RF09): categorías y productos con precio, costo y disponibilidad. */
 export default function CartaAdminPage() {
-  const [datos, recargar] = useEnVivo(cargar);
+  const [datos, recargar, errorCarga] = useEnVivo(cargar);
   const [editando, setEditando] = useState(null); // { tipo: 'producto' | 'categoria', valor }
   const [aviso, avisar] = useAviso();
 
-  if (!datos) return null;
+  if (!datos) {
+    return (
+      <>
+        <header className={a.cabecera}>
+          <div>
+            <h1>Carta</h1>
+          </div>
+        </header>
+        <Cargando texto="Cargando la carta" error={errorCarga} onReintentar={recargar} />
+      </>
+    );
+  }
   const { categorias, productos } = datos;
   const activos = productos.filter((p) => p.activo !== false);
   const retirados = productos.filter((p) => p.activo === false);

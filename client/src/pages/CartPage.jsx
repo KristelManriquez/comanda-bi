@@ -7,6 +7,7 @@ import { formatCLP } from '../utils/format';
 import PageHeader from '../components/PageHeader';
 import QuantityStepper from '../components/QuantityStepper';
 import { IconBag } from '../components/Icons';
+import { Spinner } from '../components/Spinner';
 import styles from './CartPage.module.css';
 
 export default function CartPage() {
@@ -114,7 +115,14 @@ export default function CartPage() {
 
       <div className={styles.footer}>
         <button type="button" className="btn-primary" onClick={enviar} disabled={enviando}>
-          {enviando ? 'Solicitando pedido…' : `Solicitar pedido de ${formatCLP(total)}`}
+          {enviando ? (
+            <>
+              <Spinner chico />
+              Solicitando pedido…
+            </>
+          ) : (
+            `Solicitar pedido de ${formatCLP(total)}`
+          )}
         </button>
       </div>
     </>

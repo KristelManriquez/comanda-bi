@@ -13,6 +13,7 @@ import { ESTADOS_PEDIDO, textoEstado } from '../../utils/pedido';
 import { IconBack, IconCheck, IconClose } from '../../components/Icons';
 import ConfirmarSalida from '../../components/ConfirmarSalida';
 import Toast from '../../components/Toast';
+import Cargando, { Spinner } from '../../components/Spinner';
 import styles from './GarzonPage.module.css';
 
 const cargarTodo = () => Promise.all([getPedidosSolicitados(), getMesasConCuenta()]);
@@ -23,7 +24,7 @@ const cargarTodo = () => Promise.all([getPedidosSolicitados(), getMesasConCuenta
  *  - "Mesas": estado de cada mesa; registra el pago presencial y cierra la cuenta.
  */
 export default function GarzonPage({ usuario }) {
-  const [datos] = useEnVivo(cargarTodo, 20000);
+  const [datos, recargar, errorCarga] = useEnVivo(cargarTodo, 20000);
   const [vista, setVista] = useState('entregar');
   const [mesaAbierta, setMesaAbierta] = useState(null);
   const [marcando, setMarcando] = useState(null);
@@ -84,7 +85,7 @@ export default function GarzonPage({ usuario }) {
       </nav>
 
       <main className={styles.main}>
-        {!datos && <p className={styles.cargando}>Cargando…</p>}
+        {!datos && <Cargando texto="Cargando pedidos y mesas" error={errorCarga} onReintentar={recargar} />}
 
         {vista === 'entregar' && pedidos && (
           <>
@@ -122,7 +123,14 @@ export default function GarzonPage({ usuario }) {
                     disabled={marcando === p.id}
                   >
                     <IconCheck width={18} height={18} />
-                    {marcando === p.id ? 'Marcando…' : 'Entregado: marcar como recibido'}
+                    {marcando === p.id ? (
+                      <>
+                        <Spinner chico />
+                        Marcando…
+                      </>
+                    ) : (
+                      'Entregado: marcar como recibido'
+                    )}
                   </button>
                 </li>
               ))}
@@ -277,7 +285,14 @@ function CuentaSheet({ mesa, usuario, onClose, onCerrada }) {
                 Volver
               </button>
               <button type="button" className="btn-primary" onClick={cerrar} disabled={enviando}>
-                {enviando ? 'Cerrando…' : 'Confirmar pago'}
+                {enviando ? (
+                  <>
+                    <Spinner chico />
+                    Cerrando…
+                  </>
+                ) : (
+                  'Confirmar pago'
+                )}
               </button>
             </div>
           </div>

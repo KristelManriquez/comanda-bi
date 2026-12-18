@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { NOMBRE_ROL, ROLES } from '../../services/staffApi';
 import { getUsuariosAdmin, guardarUsuario } from '../../services/catalogo';
 import { useEnVivo } from '../../hooks/useEnVivo';
+import Cargando, { Spinner } from '../../components/Spinner';
 import Dialogo, { Campo, Casilla } from './ui/Dialogo';
 import Aviso from './ui/Aviso';
 import { useAviso } from './ui/useAviso';
@@ -20,6 +21,7 @@ function UsuarioForm({ inicial, idActual, onClose, onGuardado }) {
   const nuevo = !inicial.id;
   const [datos, setDatos] = useState({ ...inicial, clave: '' });
   const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
   const set = (campo) => (e) => {
     setDatos((d) => ({ ...d, [campo]: e?.target ? e.target.value : e }));
     // El mensaje de error desaparece apenas se corrige el campo
@@ -29,11 +31,13 @@ function UsuarioForm({ inicial, idActual, onClose, onGuardado }) {
 
   const guardar = async (e) => {
     e.preventDefault();
+    setGuardando(true);
     try {
       await guardarUsuario(datos, idActual);
       onGuardado(nuevo ? `Usuario ${datos.nombre.trim()} creado` : 'Usuario actualizado');
     } catch (er) {
       setError(er);
+      setGuardando(false);
     }
   };
 
@@ -47,8 +51,15 @@ function UsuarioForm({ inicial, idActual, onClose, onGuardado }) {
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="form-usuario" className="btn-primary">
-            Guardar usuario
+          <button type="submit" form="form-usuario" className="btn-primary" disabled={guardando}>
+            {guardando ? (
+              <>
+                <Spinner chico />
+                Guardando…
+              </>
+            ) : (
+              'Guardar usuario'
+            )}
           </button>
         </>
       }
@@ -94,7 +105,7 @@ function UsuarioForm({ inicial, idActual, onClose, onGuardado }) {
 /** Usuarios del personal y sus roles (RF10). */
 export default function UsuariosAdminPage() {
   const { usuario: actual } = useOutletContext();
-  const [usuarios, recargar] = useEnVivo(getUsuariosAdmin);
+  const [usuarios, recargar, error] = useEnVivo(getUsuariosAdmin);
   const [editando, setEditando] = useState(null);
   const [aviso, avisar] = useAviso();
   const cerrar = useCallback(() => setEditando(null), []);
@@ -157,6 +168,7 @@ export default function UsuariosAdminPage() {
             </tbody>
           </table>
         </div>
+        {!usuarios && <Cargando texto="Cargando los usuarios" error={error} onReintentar={recargar} />}
       </section>
       {editando && (
         <UsuarioForm
