@@ -4,6 +4,7 @@ import { login, INICIO_ROL, ROLES, NOMBRE_ROL } from '../../services/staffApi';
 import { usuariosConClave } from '../../services/catalogo';
 import { MODO_API } from '../../services/http';
 import { IconChart, IconChef, IconTray } from '../../components/Icons';
+import { Spinner } from '../../components/Spinner';
 import styles from './LoginPage.module.css';
 
 const ACCESOS_DEMO = [
@@ -95,7 +96,14 @@ export default function LoginPage() {
             </p>
           )}
           <button type="submit" className="btn-primary" disabled={enviando || !correo || !password}>
-            {enviando ? 'Ingresando…' : 'Ingresar'}
+            {enviando ? (
+              <>
+                <Spinner chico />
+                Ingresando…
+              </>
+            ) : (
+              'Ingresar'
+            )}
           </button>
         </form>
 

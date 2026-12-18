@@ -1,6 +1,3 @@
-# Blueprint de Render para la API de Comanda BI (Express + Socket.IO).
-# Los secretos no van en este archivo: Render los pide al crear el servicio (sync: false)
-# o los genera solo (generateValue).
 services:
   - type: web
     name: comanda-bi-api

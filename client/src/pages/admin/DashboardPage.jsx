@@ -4,6 +4,7 @@ import { suscribir } from '../../services/tiempoReal';
 import VentasTab from './bi/VentasTab';
 import EmbudoTab from './bi/EmbudoTab';
 import IngenieriaTab from './bi/IngenieriaTab';
+import Cargando from '../../components/Spinner';
 import a from './Admin.module.css';
 import styles from './bi/Bi.module.css';
 
@@ -129,7 +130,7 @@ export default function DashboardPage() {
           No se pudieron cargar los indicadores: {resultado.error}
         </p>
       )}
-      {!datos && !resultado.error && <p className={a.bajada}>Cargando indicadores…</p>}
+      {!datos && !resultado.error && <Cargando texto="Calculando los indicadores" />}
       {datos && tab === 'ventas' && <VentasTab datos={datos} />}
       {datos && tab === 'embudo' && <EmbudoTab key={clave} embudo={datos} />}
       {datos && tab === 'menu' && <IngenieriaTab matriz={datos} />}

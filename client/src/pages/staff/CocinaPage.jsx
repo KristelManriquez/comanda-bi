@@ -5,6 +5,7 @@ import { useEnVivo } from '../../hooks/useEnVivo';
 import { formatHora, minutosDesde } from '../../utils/format';
 import { IconBack, IconChef } from '../../components/Icons';
 import ConfirmarSalida from '../../components/ConfirmarSalida';
+import Cargando from '../../components/Spinner';
 import styles from './CocinaPage.module.css';
 
 /** Nivel de espera de un pedido: guía visual para priorizar (con texto, no solo color). */
@@ -29,7 +30,7 @@ function Reloj() {
  * el pedido desaparece cuando el garzón lo marca como recibido.
  */
 export default function CocinaPage({ usuario }) {
-  const [pedidos] = useEnVivo(getPedidosSolicitados, 20000);
+  const [pedidos, recargar, error] = useEnVivo(getPedidosSolicitados, 20000);
   const [confirmandoSalida, setConfirmandoSalida] = useState(false);
 
   return (
@@ -58,6 +59,8 @@ export default function CocinaPage({ usuario }) {
           )}
         </div>
       </header>
+
+      {!pedidos && <Cargando texto="Cargando los pedidos" error={error} onReintentar={recargar} />}
 
       {pedidos && pedidos.length === 0 && (
         <div className={styles.vacio}>

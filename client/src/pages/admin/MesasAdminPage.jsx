@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { crearMesa, getMesasAdmin, regenerarQr, setActivaMesa } from '../../services/catalogo';
 import { useEnVivo } from '../../hooks/useEnVivo';
+import Cargando, { Spinner } from '../../components/Spinner';
 import Dialogo from './ui/Dialogo';
 import Aviso from './ui/Aviso';
 import { useAviso } from './ui/useAviso';
@@ -39,8 +40,9 @@ function descargarQr(mesa) {
 
 /** Mesas y sus códigos QR (RF10). Cada QR abre la carta con el token aleatorio de la mesa. */
 export default function MesasAdminPage() {
-  const [mesas, recargar] = useEnVivo(getMesasAdmin);
+  const [mesas, recargar, error] = useEnVivo(getMesasAdmin);
   const [aRegenerar, setARegenerar] = useState(null);
+  const [creando, setCreando] = useState(false);
   const [aviso, avisar] = useAviso();
   const origen = window.location.origin;
   const cerrarDialogo = useCallback(() => setARegenerar(null), []);
@@ -54,7 +56,11 @@ export default function MesasAdminPage() {
     }
     recargar();
   };
-  const nueva = () => intentar(async () => `Mesa ${await crearMesa()} creada con su código QR`);
+  const nueva = async () => {
+    setCreando(true);
+    await intentar(async () => `Mesa ${await crearMesa()} creada con su código QR`);
+    setCreando(false);
+  };
   const cambiarEstado = (m) =>
     intentar(async () => {
       await setActivaMesa(m.id, !m.activa, m.cuentaAbierta);
@@ -78,10 +84,19 @@ export default function MesasAdminPage() {
             Cada código contiene un identificador aleatorio, para que no se pueda adivinar la dirección de otra mesa.
           </p>
         </div>
-        <button type="button" className={styles.botonPrimario} onClick={nueva}>
-          + Nueva mesa
+        <button type="button" className={styles.botonPrimario} onClick={nueva} disabled={creando || !mesas}>
+          {creando ? (
+            <>
+              <Spinner chico />
+              Creando mesa…
+            </>
+          ) : (
+            '+ Nueva mesa'
+          )}
         </button>
       </header>
+
+      {!mesas && <Cargando texto="Cargando las mesas y sus códigos QR" error={error} onReintentar={recargar} />}
 
       <ul className={styles.mesas}>
         {mesas?.map((m) => (
